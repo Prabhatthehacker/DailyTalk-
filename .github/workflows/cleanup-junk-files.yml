@@ -1,0 +1,24 @@
+name: Cleanup junk files
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete files with broken names (GitHub API, no checkout)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          gh api "repos/$REPO/git/trees/$BRANCH?recursive=1" --jq '.tree[] | select(.type=="blob") | .path' > paths.txt
+          n=0
+          while IFS= read -r p; do
+            if [ ${#p} -gt 100 ] || [[ "$p" == *$'\n'* ]]; then
+              sha=$(gh api "repos/$REPO/contents/$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$p")?ref=$BRANCH" --jq .sha) || continue
+              gh api -X DELETE "repos/$REPO/contents/$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$p")" -f message="Remove junk file" -f sha="$sha" -f branch="$BRANCH" && n=$((n+1))
+            fi
+          done < paths.txt
+          echo "Removed $n file(s)." >> "$GITHUB_STEP_SUMMARY"
