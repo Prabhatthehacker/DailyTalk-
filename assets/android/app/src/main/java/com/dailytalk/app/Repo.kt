@@ -115,6 +115,7 @@ object Repo {
         s.child("members").children.mapNotNull { it.key },
         s.child("admins").children.mapNotNull { it.key },
         str(s, "title"),
+        s.child("blockedBy").children.mapNotNull { it.key },
     )
 
     suspend fun getMeta(chatId: String): ChatMeta? = try {
@@ -134,7 +135,7 @@ object Repo {
         val other = if (otherUid != null) try { getProfile(otherUid) } catch (e: Exception) { null } else null
         val number = other?.number
         val saved = number != null && !contacts[number].isNullOrBlank()
-        return ChatInfo(chatId, "direct", Labels.contactTitle(if (number != null) contacts[number] else null, number), other?.photo, otherUid, number, saved, members, false)
+        return ChatInfo(chatId, "direct", Labels.contactTitle(if (number != null) contacts[number] else null, number), other?.photo, otherUid, number, saved, members, false, meta?.blockedBy ?: emptyList())
     }
 
     /* ---------- observing ---------- */
@@ -229,6 +230,15 @@ object Repo {
     /** "Delete conversation" only hides it for me. It never deletes the contact. */
     suspend fun hideConversation(uid: String, chatId: String) {
         root.child("userChats/$uid/$chatId").updateChildren(hashMapOf<String, Any?>("hidden" to true, "unread" to 0L)).await()
+    }
+
+    /** Blocking stops new messages and calls in this chat and hides my statuses from that person. */
+    suspend fun blockContact(chatId: String, me: String, other: String) {
+        root.updateChildren(hashMapOf<String, Any?>("chats/$chatId/blockedBy/$me" to true, "friends/$me/$other" to null)).await()
+    }
+
+    suspend fun unblockContact(chatId: String, me: String, other: String) {
+        root.updateChildren(hashMapOf<String, Any?>("chats/$chatId/blockedBy/$me" to null, "friends/$me/$other" to true)).await()
     }
 
     suspend fun saveContact(uid: String, number: String, name: String) {
