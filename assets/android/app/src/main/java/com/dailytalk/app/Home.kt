@@ -248,6 +248,7 @@ fun ChatMenu(info: ChatInfo, me: Profile, onGone: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     var dlg by remember { mutableStateOf("") }
     val direct = info.type == "direct"
+    val blockedByMe = info.blockedBy.contains(me.uid)
     fun toast(m: String) = Toast.makeText(ctx, m, Toast.LENGTH_SHORT).show()
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More options") }
@@ -255,6 +256,7 @@ fun ChatMenu(info: ChatInfo, me: Profile, onGone: () -> Unit) {
             if (direct) {
                 DropdownMenuItem(text = { Text("Voice call") }, onClick = { open = false; toast("Calls are available on the website. The Android app has no calls yet.") })
                 DropdownMenuItem(text = { Text("Video call") }, onClick = { open = false; toast("Calls are available on the website. The Android app has no calls yet.") })
+                if (info.otherUid != null) DropdownMenuItem(text = { Text(if (blockedByMe) "Unblock contact" else "Block contact", color = if (blockedByMe) Cocoa else Danger) }, onClick = { open = false; dlg = "block" })
                 DropdownMenuItem(text = { Text("Rename contact") }, onClick = { open = false; dlg = "rename" })
                 DropdownMenuItem(text = { Text("Manage saved number") }, onClick = { open = false; dlg = "manage" })
                 if (info.saved) DropdownMenuItem(text = { Text("Delete saved number", color = Danger) }, onClick = { open = false; dlg = "delnum" })
@@ -277,6 +279,19 @@ fun ChatMenu(info: ChatInfo, me: Profile, onGone: () -> Unit) {
                 if (dlg == "manage") Text(Numbers.format(info.otherNumber), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, modifier = Modifier.padding(bottom = 8.dp))
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name") }, singleLine = true)
             }
+        }
+        "block" -> if (info.otherUid != null) Dlg(if (blockedByMe) "Unblock this contact?" else "Block this contact?", onClose = { dlg = "" },
+            confirmLabel = if (blockedByMe) "Unblock" else "Block", danger = !blockedByMe, onConfirm = {
+                dlg = ""
+                scope.launch {
+                    try {
+                        if (blockedByMe) Repo.unblockContact(info.id, me.uid, info.otherUid) else Repo.blockContact(info.id, me.uid, info.otherUid)
+                        toast(if (blockedByMe) "Contact unblocked" else "Contact blocked")
+                    } catch (e: Exception) { toast("Could not do that. Try again.") }
+                }
+            }) {
+            Text(if (blockedByMe) "You will both be able to send messages and call again, and they can see your statuses again."
+            else "Nobody can send new messages or start calls in this chat while it is blocked, and they will not see your statuses. Old messages stay. You can unblock any time from this menu.")
         }
         "delnum" -> if (info.otherNumber != null) Dlg("Delete saved number?", onClose = { dlg = "" }, confirmLabel = "Delete", danger = true, onConfirm = {
             dlg = ""; scope.launch { try { Repo.deleteContact(me.uid, info.otherNumber); toast("Saved number deleted") } catch (e: Exception) { toast("Could not delete. Try again.") } }
@@ -434,7 +449,7 @@ fun SettingsScreen(me: Profile, user: FirebaseUser, showBack: Boolean, onBack: (
             Text("Alerts appear while Daily Talk is running. Real push notifications need a server and are not included.")
         }
         SettingsCard("Privacy") {
-            Text("Chats are stored in the app's database and are not end-to-end encrypted. Only people in a chat can read it. There is no block button.")
+            Text("Chats are stored in the app's database and are not end-to-end encrypted. Only people in a chat can read it. To block someone, open the three-dot menu on their chat and choose Block contact.")
         }
         SettingsCard("Storage & data") {
             Text("Photos, videos and voice messages go to a public file host (catbox.moe). Their links are public and cannot be deleted.")
