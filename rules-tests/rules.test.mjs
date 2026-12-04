@@ -122,6 +122,20 @@ test('statuses: audience-only, expiry enforced, limits, author delete', async ()
   await assertFails(get(ref(as('bob'), 'statusViews/alice/m10')));
 });
 
+test('blocking stops messages and calls, only the blocker can unblock', async () => {
+  await direct();
+  const msg = (u, id) => set(ref(as(u), `chats/alice_bob/messages/${id}`), { from: u, kind: 'text', text: 'hi', at: now() });
+  await assertSucceeds(set(ref(as('bob'), 'chats/alice_bob/blockedBy/bob'), true));
+  await assertFails(set(ref(as('alice'), 'chats/alice_bob/blockedBy/bob'), true)); // cannot block on someone else's behalf
+  await assertFails(set(ref(as('mallory'), 'chats/alice_bob/blockedBy/mallory'), true));
+  await assertFails(msg('alice', 'b1'));
+  await assertFails(msg('bob', 'b2'));
+  await assertFails(set(ref(as('alice'), 'calls/cb'), { from: 'alice', to: 'bob', type: 'voice', state: 'ringing', createdAt: now() }));
+  await assertFails(remove(ref(as('alice'), 'chats/alice_bob/blockedBy/bob')));
+  await assertSucceeds(remove(ref(as('bob'), 'chats/alice_bob/blockedBy/bob')));
+  await assertSucceeds(msg('alice', 'b3'));
+});
+
 test('calls and incoming-call markers are for the two people only', async () => {
   const call = { from: 'alice', to: 'bob', type: 'video', state: 'ringing', createdAt: now() };
   await assertSucceeds(set(ref(as('alice'), 'calls/c1'), call));
