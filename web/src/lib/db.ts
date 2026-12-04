@@ -100,7 +100,7 @@ export async function getMeta(chatId: string): Promise<ChatMeta | null> {
     const s = await get(ref(db, `chats/${chatId}`));
     if (!s.exists()) return null;
     const v = s.val();
-    return { type: v.type, members: v.members ?? {}, admins: v.admins, title: v.title };
+    return { type: v.type, members: v.members ?? {}, admins: v.admins, title: v.title, blockedBy: v.blockedBy };
   } catch { return null; }
 }
 
@@ -172,6 +172,13 @@ export async function leaveGroup(chatId: string, uid: string): Promise<void> {
 /** "Delete conversation" only hides it for me. It never deletes the contact. */
 export const hideConversation = (uid: string, chatId: string): Promise<void> => update(ref(db, `userChats/${uid}/${chatId}`), { hidden: true, unread: 0 });
 
+/** Blocking stops new messages and calls in this chat and hides my statuses from that person. */
+export const blockContact = (chatId: string, me: string, other: string): Promise<void> =>
+  update(ref(db), { [`chats/${chatId}/blockedBy/${me}`]: true, [`friends/${me}/${other}`]: null });
+
+export const unblockContact = (chatId: string, me: string, other: string): Promise<void> =>
+  update(ref(db), { [`chats/${chatId}/blockedBy/${me}`]: null, [`friends/${me}/${other}`]: true });
+
 export const saveContact = (uid: string, number: string, name: string): Promise<void> => set(ref(db, `contacts/${uid}/${number}`), { name: name.trim() });
 export const deleteContact = (uid: string, number: string): Promise<void> => remove(ref(db, `contacts/${uid}/${number}`));
 
@@ -231,7 +238,7 @@ export function useMeta(chatId: string): ChatMeta | null {
     return onValue(ref(db, `chats/${chatId}`), (s) => {
       if (!s.exists()) return setMeta(null);
       const v = s.val();
-      setMeta({ type: v.type, members: v.members ?? {}, admins: v.admins, title: v.title });
+      setMeta({ type: v.type, members: v.members ?? {}, admins: v.admins, title: v.title, blockedBy: v.blockedBy });
     }, () => setMeta(null));
   }, [chatId]);
   return meta;
