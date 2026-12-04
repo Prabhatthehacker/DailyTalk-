@@ -33,7 +33,7 @@ export function Settings({ me, showBack, onBack, onLogout }: { me: Profile; show
           {typeof Notification !== 'undefined' && perm === 'default' && <button className="btn" onClick={async () => setPerm(await Notification.requestPermission())}>Turn on</button>}</div>
         <p className="note" style={{ padding: '0 12px' }}>Alerts only appear while the app is running. Real push notifications need a server and are not included.</p></div>
       <div className="section"><h3 style={{ margin: '10px 12px 0' }}>Privacy</h3>
-        <p style={{ padding: '0 12px' }}>Chats are stored in the app's database and are not end-to-end encrypted. Only people in a chat can read it. There is no block button.</p></div>
+        <p style={{ padding: '0 12px' }}>Chats are stored in the app's database and are not end-to-end encrypted. Only people in a chat can read it. To block someone, open the three-dot menu on their chat and choose Block contact.</p></div>
       <div className="section"><h3 style={{ margin: '10px 12px 0' }}>Storage &amp; data</h3>
         <p style={{ padding: '0 12px' }}>Photos, videos and voice messages go to a public file host (catbox.moe). Their links are public and cannot be deleted.</p>
         <button className="srow" onClick={() => { localStorage.removeItem('dt_media_ok'); toast('You will see the media warning again next time.'); }}>Show the media warning again</button></div>
