@@ -5,6 +5,7 @@ export interface ChatMeta {
   members: Record<string, true>;
   admins?: Record<string, true>;
   title?: string;
+  blockedBy?: Record<string, true>;
 }
 export type MsgKind = 'text' | 'gif' | 'image' | 'video' | 'audio';
 export interface Msg { id: string; from: string; kind: MsgKind; text?: string; url?: string; at: number }
