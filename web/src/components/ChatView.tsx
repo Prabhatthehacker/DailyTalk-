@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getProfile, markRead, newMessageId, PAGE, sendMessage, useMessages, useMeta, useReads } from '../lib/db';
+import { getProfile, markRead, unblockContact, newMessageId, PAGE, sendMessage, useMessages, useMeta, useReads } from '../lib/db';
 import { dayLabel, formatClock, formatDuration } from '../lib/format';
 import { kindOfFile, uploadFile, validateFile } from '../lib/media';
 import { config } from '../firebase';
@@ -165,7 +165,8 @@ export function ChatView({ chatId, me, contacts, showBack, onBack, onCall }: {
   const delivered = (at: number) => others.length > 0 && others.every((u) => (reads[u] ?? 0) >= at);
 
   if (!info) return <div className="chat"><div className="chat-head">{showBack && <button className="back" aria-label="Back" onClick={onBack}><Icon name="back" /></button>}<div className="t"><b>Loading…</b></div></div></div>;
-  const canCall = info.type === 'direct' && !!info.otherUid;
+  const blockedByMe = info.blockedBy.includes(me.uid);
+  const canCall = info.type === 'direct' && !!info.otherUid && !blockedByMe;
 
   let lastDay = '';
   return (
@@ -207,6 +208,13 @@ export function ChatView({ chatId, me, contacts, showBack, onBack, onCall }: {
         })}
       </div>
 
+      {blockedByMe && (
+        <div className="composer" style={{ justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px' }}>
+          <span>You blocked this contact.</span>
+          <button className="btn" style={{ minHeight: 40 }} onClick={async () => { try { await unblockContact(chatId, me.uid, info.otherUid as string); } catch { toast('Could not unblock. Try again.'); } }}>Unblock</button>
+        </div>
+      )}
+      {!blockedByMe && (
       <div className="composer">
         {panel === 'emoji' && <EmojiPicker onPick={(e) => setText((t) => t + e)} />}
         {panel === 'gif' && <GifPicker onPick={(url) => { setPanel(null); enqueue({ kind: 'gif', gif: url }); }} />}
@@ -243,6 +251,7 @@ export function ChatView({ chatId, me, contacts, showBack, onBack, onCall }: {
           </>
         )}
       </div>
+      )}
 
       {warnFiles && (
         <Sheet title="Before you share media" onClose={() => setWarnFiles(null)}>
