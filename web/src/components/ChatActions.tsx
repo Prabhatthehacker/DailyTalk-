@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addMembers, deleteContact, getProfile, hideConversation, leaveGroup, renameGroup, saveContact } from '../lib/db';
+import { addMembers, blockContact, unblockContact, deleteContact, getProfile, hideConversation, leaveGroup, renameGroup, saveContact } from '../lib/db';
 import { formatNumber } from '../lib/number';
 import { useEffect } from 'react';
 import type { Profile } from '../lib/types';
@@ -7,7 +7,7 @@ import type { CallType } from '../lib/calls';
 import type { ChatInfo } from './chatinfo';
 import { Confirm, Icon, Sheet, useToast } from './ui';
 
-type Dlg = null | 'rename' | 'manage' | 'delnum' | 'delchat' | 'group' | 'leave';
+type Dlg = null | 'block' | 'rename' | 'manage' | 'delnum' | 'delchat' | 'group' | 'leave';
 
 /** The three-dot menu used on chat rows and in the chat header. */
 export function ChatMenu({ info, me, onCall, onGone, align }: { info: ChatInfo; me: Profile; onCall?: (t: CallType) => void; onGone?: () => void; align?: 'left' | 'right' }) {
@@ -16,6 +16,7 @@ export function ChatMenu({ info, me, onCall, onGone, align }: { info: ChatInfo; 
   const toast = useToast();
   if (info.type === 'self') return null;
   const direct = info.type === 'direct';
+  const blockedByMe = info.blockedBy.includes(me.uid);
   const item = (icon: string, label: string, fn: () => void, red?: boolean) => (
     <button className={red ? 'red' : ''} onClick={() => { setOpen(false); fn(); }}><Icon name={icon} />{label}</button>
   );
@@ -28,6 +29,7 @@ export function ChatMenu({ info, me, onCall, onGone, align }: { info: ChatInfo; 
           <div className="menu" role="menu" style={align === 'left' ? { left: 0, right: 'auto' } : undefined}>
             {direct && onCall && item('phone', 'Voice call', () => onCall('voice'))}
             {direct && onCall && item('video', 'Video call', () => onCall('video'))}
+            {direct && info.otherUid && item('close', blockedByMe ? 'Unblock contact' : 'Block contact', () => setDlg('block'), !blockedByMe)}
             {direct && item('edit', 'Rename contact', () => setDlg('rename'))}
             {direct && item('user', 'Manage saved number', () => setDlg('manage'))}
             {direct && info.saved && item('trash', 'Delete saved number', () => setDlg('delnum'), true)}
@@ -39,6 +41,19 @@ export function ChatMenu({ info, me, onCall, onGone, align }: { info: ChatInfo; 
       )}
       {(dlg === 'rename' || dlg === 'manage') && info.otherNumber && (
         <NameDialog info={info} me={me} showNumber={dlg === 'manage'} onClose={() => setDlg(null)} />
+      )}
+      {dlg === 'block' && info.otherUid && (
+        <Confirm title={blockedByMe ? 'Unblock this contact?' : 'Block this contact?'}
+          text={blockedByMe ? 'You will both be able to send messages and call again, and they can see your statuses again.' : 'Nobody can send new messages or start calls in this chat while it is blocked, and they will not see your statuses. Old messages stay. You can unblock any time from this menu.'}
+          action={blockedByMe ? 'Unblock' : 'Block'} danger={!blockedByMe}
+          onNo={() => setDlg(null)}
+          onYes={async () => {
+            setDlg(null);
+            try {
+              if (blockedByMe) await unblockContact(info.id, me.uid, info.otherUid as string); else await blockContact(info.id, me.uid, info.otherUid as string);
+              toast(blockedByMe ? 'Contact unblocked' : 'Contact blocked');
+            } catch { toast('Could not do that. Try again.'); }
+          }} />
       )}
       {dlg === 'delnum' && info.otherNumber && (
         <Confirm title="Delete saved number?" text={`The name saved for ${formatNumber(info.otherNumber)} will be removed. The chat stays, and the number shows instead of the name.`} action="Delete" danger
