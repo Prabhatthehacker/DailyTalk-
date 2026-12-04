@@ -327,7 +327,18 @@ fun ChatScreen(chatId: String, me: Profile, contacts: Map<String, String>, showB
         if (panel == "emoji") EmojiPanel { text += it }
         if (panel == "gif") GifPanel { url -> panel = ""; enqueue("gif", gif = url) }
 
-        Row(Modifier.fillMaxWidth().background(Ivory).padding(horizontal = 6.dp, vertical = 6.dp).navigationBarsPadding(), verticalAlignment = Alignment.Bottom) {
+        val blockedByMe = inf?.blockedBy?.contains(me.uid) == true
+        if (blockedByMe && inf != null) {
+            Row(Modifier.fillMaxWidth().background(Ivory).padding(horizontal = 14.dp, vertical = 8.dp).navigationBarsPadding(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("You blocked this contact.")
+                Button(onClick = {
+                    scope.launch {
+                        try { Repo.unblockContact(chatId, me.uid, inf.otherUid ?: "") } catch (e: Exception) { toast("Could not unblock. Try again.") }
+                    }
+                }, colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Cocoa)) { Text("Unblock", fontWeight = FontWeight.ExtraBold) }
+            }
+        }
+        if (!blockedByMe) Row(Modifier.fillMaxWidth().background(Ivory).padding(horizontal = 6.dp, vertical = 6.dp).navigationBarsPadding(), verticalAlignment = Alignment.Bottom) {
             if (recorder != null) {
                 IconButton(onClick = { stopRec(false) }) { Icon(Icons.Default.Delete, contentDescription = "Cancel recording") }
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
