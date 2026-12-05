@@ -1,135 +1,95 @@
-name: Android
+name: Android CI
 
 on:
-  workflow_dispatch:
   push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
 
-permissions:
-  contents: read
-
-env:
-  FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY || vars.FIREBASE_API_KEY }}
-  FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID || vars.FIREBASE_APP_ID }}
-  FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID || vars.FIREBASE_PROJECT_ID }}
-  FIREBASE_DATABASE_URL: ${{ secrets.FIREBASE_DATABASE_URL || vars.FIREBASE_DATABASE_URL }}
-  GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY || vars.GIPHY_API_KEY }}
-  UPLOAD_URL: ${{ secrets.UPLOAD_URL || vars.UPLOAD_URL }}
-  MAX_UPLOAD_MB: ${{ secrets.MAX_UPLOAD_MB || vars.MAX_UPLOAD_MB }}
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
+    name: Build, Test & Package
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android
+    timeout-minutes: 30
 
     steps:
-      - name: Checkout
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Check required settings
-        working-directory: .
-        shell: bash
-        run: |
-          missing=""
-          for name in \
-            FIREBASE_API_KEY \
-            FIREBASE_APP_ID \
-            FIREBASE_PROJECT_ID \
-            FIREBASE_DATABASE_URL
-          do
-            if [ -z "${!name}" ]; then
-              missing="$missing $name"
-            fi
-          done
-
-          if [ -n "$missing" ]; then
-            echo "### Missing settings" >> "$GITHUB_STEP_SUMMARY"
-            echo "Add these in Settings > Secrets and variables > Actions:$missing" >> "$GITHUB_STEP_SUMMARY"
-            echo "Missing settings:$missing"
-            exit 1
-          fi
-
-      - name: Set up Java
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
-          cache: gradle
+          java-version: 17
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          cmdline-tools-version: "11076708"
-
-      - name: Accept licenses and install SDK 34
-        shell: bash
-        run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager \
-            "platform-tools" \
-            "platforms;android-34" \
-            "build-tools;34.0.0"
-
-      - name: Set up Gradle
+      - name: Set up Gradle (with caching)
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.7"
 
-      - name: Unit tests
-        continue-on-error: true
-        shell: bash
-        run: |
-          set -o pipefail
-          gradle testDebugUnitTest \
-            --no-daemon \
-            --console=plain \
-            2>&1 | tee ../unit-tests.log
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Run lint
+        run: ./gradlew lintDebug --stacktrace
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Build debug APK
-        id: build
-        shell: bash
-        run: |
-          set -o pipefail
-          gradle assembleDebug \
-            --no-daemon \
-            --console=plain \
-            --stacktrace \
-            2>&1 | tee ../build.log
-
-      - name: Put build errors in the summary
-        if: failure()
-        working-directory: .
-        shell: bash
-        run: |
-          echo "### Android build failed" >> "$GITHUB_STEP_SUMMARY"
-          echo "Relevant errors:" >> "$GITHUB_STEP_SUMMARY"
-          echo '```text' >> "$GITHUB_STEP_SUMMARY"
-
-          if [ -f build.log ]; then
-            grep -E \
-              "^e: |error:|FAILURE|What went wrong|Could not|Execution failed" \
-              build.log | head -n 40 >> "$GITHUB_STEP_SUMMARY" || true
-          else
-            echo "build.log was not created." >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload logs on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Dailytalk-android-logs
-          path: |
-            build.log
-            unit-tests.log
-          if-no-files-found: ignore
+        run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload debug APK
-        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Dailytalk-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: app-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Upload reports (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-reports
+          path: |
+            **/build/reports/
+            **/build/test-results/
+
+  # ---------------------------------------------------------------
+  # OPTIONAL: signed release build.
+  # Add these repository secrets first:
+  #   KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+  # Then uncomment this job.
+  # ---------------------------------------------------------------
+  # release:
+  #   name: Signed Release
+  #   needs: build
+  #   if: github.ref == 'refs/heads/main'
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: actions/setup-java@v4
+  #       with:
+  #         distribution: temurin
+  #         java-version: 17
+  #     - uses: gradle/actions/setup-gradle@v4
+  #     - run: chmod +x ./gradlew
+  #     - name: Decode keystore
+  #       run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+  #     - name: Build release AAB
+  #       run: ./gradlew bundleRelease
+  #       env:
+  #         KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+  #         KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+  #         KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+  #         KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+  #     - uses: actions/upload-artifact@v4
+  #       with:
+  #         name: app-release-aab
+  #         path: app/build/outputs/bundle/release/*.aab
