@@ -1,20 +1,19 @@
 import { config } from '../firebase';
 
-export type MediaKind = 'image' | 'video' | 'audio';
+export type MediaKind = 'image' | 'video' | 'audio' | 'file';
 
 export const isCatboxUrl = (u: string): boolean => /^https:\/\/files\.catbox\.moe\/[A-Za-z0-9._/-]+$/.test(u);
 export const isGiphyUrl = (u: string): boolean => /^https:\/\/media[0-9]*\.giphy\.com\/.+$/.test(u);
 
-export function kindOfFile(f: { type: string }): MediaKind | null {
+export function kindOfFile(f: { type: string }): MediaKind {
   if (f.type.startsWith('image/')) return 'image';
   if (f.type.startsWith('video/')) return 'video';
   if (f.type.startsWith('audio/')) return 'audio';
-  return null;
+  return 'file';
 }
 
 /** Returns an error message, or null when the file is fine to upload. */
 export function validateFile(f: { type: string; size: number }, maxMb: number): string | null {
-  if (!kindOfFile(f)) return 'Only photos, videos and voice messages can be sent.';
   if (f.size <= 0) return 'That file is empty.';
   if (f.size > maxMb * 1024 * 1024) return `That file is bigger than ${maxMb} MB.`;
   return null;

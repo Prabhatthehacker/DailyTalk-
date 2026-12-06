@@ -99,9 +99,8 @@ export function ChatView({ chatId, me, contacts, showBack, onBack, onCall }: {
     setPanel(null);
     const good: File[] = [];
     for (const f of files) {
-      const k = kindOfFile(f);
       const err = validateFile(f, config.maxUploadMb);
-      if (err || k === 'audio') toast(err ?? 'Use the microphone button for voice messages.'); else good.push(f);
+      if (err) toast(err); else good.push(f);
     }
     if (!good.length) return;
     if (localStorage.getItem('dt_media_ok') === '1') startUploads(good); else setWarnFiles(good);
@@ -156,7 +155,7 @@ export function ChatView({ chatId, me, contacts, showBack, onBack, onCall }: {
   const rows = useMemo(() => {
     const items: Array<{ key: string; at: number; from: string; kind: MsgKind; text?: string; url?: string; o?: OutItem }> = [
       ...msgs.map((m) => ({ key: m.id, at: m.at, from: m.from, kind: m.kind, text: m.text, url: m.url })),
-      ...out.map((o) => ({ key: o.id, at: o.at, from: me.uid, kind: o.kind, text: o.text, url: o.gif ?? o.url ?? o.preview, o })),
+      ...out.map((o) => ({ key: o.id, at: o.at, from: me.uid, kind: o.kind, text: o.text, url: o.kind === 'file' ? o.url : o.gif ?? o.url ?? o.preview, o })),
     ].sort((a, b) => a.at - b.at);
     return items;
   }, [msgs, out, me.uid]);
@@ -196,6 +195,7 @@ export function ChatView({ chatId, me, contacts, showBack, onBack, onCall }: {
                 {(r.kind === 'image' || r.kind === 'gif') && r.url && <img src={r.url} alt={r.kind === 'gif' ? 'GIF' : 'Photo'} loading="lazy" />}
                 {r.kind === 'video' && r.url && <video src={r.url} controls preload="metadata" />}
                 {r.kind === 'audio' && r.url && <audio src={r.url} controls preload="metadata" />}
+                {r.kind === 'file' && <a className="filecard" href={r.url} target="_blank" rel="noopener noreferrer" download><Icon name="file" size={28} />{r.o?.file?.name ?? decodeURIComponent((r.url ?? '').split('/').pop() ?? '')}</a>}
                 <div className="foot">
                   {r.o?.status === 'sending' && <span>Sending{r.o.progress ? ` ${r.o.progress}%` : '…'}</span>}
                   {r.o?.status === 'failed' && <><span className="err" style={{ margin: 0 }}>{r.o.error ?? 'Failed'}</span><button className="retry" onClick={() => run(r.o as OutItem)}>Retry</button></>}
@@ -234,11 +234,13 @@ export function ChatView({ chatId, me, contacts, showBack, onBack, onCall }: {
                 onChange={(e) => { setText(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(120, e.target.scrollHeight)}px`; }}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(min-width: 700px)').matches) { e.preventDefault(); sendText(); } }} />
               <span style={{ position: 'relative' }}>
-                <button className="icon-btn" aria-label="Add photos or videos" onClick={() => setPanel(panel === 'plus' ? null : 'plus')}><Icon name="plus" /></button>
+                <button className="icon-btn" aria-label="Attach" onClick={() => setPanel(panel === 'plus' ? null : 'plus')}><Icon name="plus" /></button>
                 {panel === 'plus' && (
                   <div className="menu" style={{ top: 'auto', bottom: 50 }}>
-                    <label className="row" style={{ minHeight: 44, cursor: 'pointer' }}><Icon name="image" /> Gallery
+                    <label className="row" style={{ minHeight: 44, cursor: 'pointer' }}><Icon name="image" /> Photos &amp; videos
                       <input hidden type="file" accept="image/*,video/*" multiple onChange={(e) => { pickFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }} /></label>
+                    <label className="row" style={{ minHeight: 44, cursor: 'pointer' }}><Icon name="file" /> Files
+                      <input hidden type="file" multiple onChange={(e) => { pickFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }} /></label>
                     <label className="row" style={{ minHeight: 44, cursor: 'pointer' }}><Icon name="camera" /> Camera
                       <input hidden type="file" accept="image/*,video/*" capture="environment" onChange={(e) => { pickFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }} /></label>
                   </div>
@@ -255,7 +257,7 @@ export function ChatView({ chatId, me, contacts, showBack, onBack, onCall }: {
 
       {warnFiles && (
         <Sheet title="Before you share media" onClose={() => setWarnFiles(null)}>
-          <p>Photos, videos and voice messages are uploaded to a free public file host (catbox.moe). Anyone who gets the link can open the file, and <b>it cannot be deleted</b> later. Do not share anything private.</p>
+          <p>Photos, videos, files and voice messages are uploaded to a free public file host (catbox.moe). Anyone who gets the link can open the file, and <b>it cannot be deleted</b> later. Do not share anything private.</p>
           <div className="actions">
             <button className="btn ghost" onClick={() => setWarnFiles(null)}>Cancel</button>
             <button className="btn" onClick={() => { localStorage.setItem('dt_media_ok', '1'); const f = warnFiles; setWarnFiles(null); if (f.length) startUploads(f); else startRec(); }}>I understand</button>

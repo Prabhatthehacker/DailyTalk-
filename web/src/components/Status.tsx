@@ -77,7 +77,7 @@ function CreateStatus({ me, onClose, onDone }: { me: Profile; onClose: () => voi
     const ok: Draft[] = [];
     for (const f of files.slice(0, room)) {
       const k = kindOfFile(f); const e = validateFile(f, config.maxUploadMb);
-      if (e || k === 'audio') { toast(e ?? 'Only photos and videos can be a status.'); continue; }
+      if (e || (k !== 'image' && k !== 'video')) { toast(e ?? 'Only photos and videos can be a status.'); continue; }
       ok.push({ file: f, preview: URL.createObjectURL(f), caption: '' });
     }
     setDrafts((d) => [...d, ...ok]);

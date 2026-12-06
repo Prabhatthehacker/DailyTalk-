@@ -14,11 +14,11 @@ describe('media validation', () => {
   });
   it('finds the kind of a file', () => {
     expect(kindOfFile({ type: 'image/png' })).toBe('image'); expect(kindOfFile({ type: 'video/mp4' })).toBe('video');
-    expect(kindOfFile({ type: 'audio/webm' })).toBe('audio'); expect(kindOfFile({ type: 'application/pdf' })).toBeNull();
+    expect(kindOfFile({ type: 'audio/webm' })).toBe('audio'); expect(kindOfFile({ type: 'application/pdf' })).toBe('file');
   });
   it('checks type, empty files and size', () => {
     expect(validateFile({ type: 'image/png', size: 1000 }, 200)).toBeNull();
-    expect(validateFile({ type: 'application/zip', size: 1000 }, 200)).toMatch(/Only photos/);
+    expect(validateFile({ type: 'application/zip', size: 1000 }, 200)).toBeNull();
     expect(validateFile({ type: 'image/png', size: 0 }, 200)).toMatch(/empty/);
     expect(validateFile({ type: 'video/mp4', size: 201 * 1024 * 1024 }, 200)).toMatch(/200 MB/);
   });

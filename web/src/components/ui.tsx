@@ -28,6 +28,7 @@ const PATHS: Record<string, string> = {
   copy: 'M9 9h11v11H9z M5 15V4h11',
   image: 'M3 5h18v14H3z M3 16l5-5 4 4 3-3 6 6 M9 9h.01',
   camera: 'M4 8h4l2-3h4l2 3h4v11H4z M12 11a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
+  file: 'M6 3h8l5 5v13H6z M14 3v5h5 M9 13h6 M9 17h6',
   save: 'M12 4v10 M7 10l5 5 5-5 M5 20h14',
   check: 'M5 12l5 5 9-10',
   micoff: 'M3 3l18 18 M9 9v-3a3 3 0 0 1 5.1-2.1 M15 12v0a3 3 0 0 1-.4 1.5 M5 11a7 7 0 0 0 11 5.7 M12 18v3',

@@ -13,6 +13,7 @@ export function lastLabel(kind: string | undefined, text?: string): string {
     case 'image': return '📷 Photo';
     case 'video': return '🎥 Video';
     case 'audio': return '🎤 Voice message';
+    case 'file': return '📎 File';
     case 'gif': return 'GIF';
     default: return text ?? '';
   }

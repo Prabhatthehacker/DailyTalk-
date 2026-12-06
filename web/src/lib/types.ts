@@ -7,7 +7,7 @@ export interface ChatMeta {
   title?: string;
   blockedBy?: Record<string, true>;
 }
-export type MsgKind = 'text' | 'gif' | 'image' | 'video' | 'audio';
+export type MsgKind = 'text' | 'gif' | 'image' | 'video' | 'audio' | 'file';
 export interface Msg { id: string; from: string; kind: MsgKind; text?: string; url?: string; at: number }
 export type Payload = { kind: 'text'; text: string } | { kind: Exclude<MsgKind, 'text'>; url: string };
 export interface StatusItem { kind: 'image' | 'video'; url: string; caption?: string }

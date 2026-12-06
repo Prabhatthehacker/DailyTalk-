@@ -62,6 +62,7 @@ test('messages: members only, no spoofing, valid kinds and hosts', async () => {
   await assertSucceeds(m('b', { from: 'alice', kind: 'image', url: CAT, at: now() }));
   await assertSucceeds(m('c', { from: 'alice', kind: 'video', url: 'https://files.catbox.moe/v.mp4', at: now() }));
   await assertSucceeds(m('d', { from: 'alice', kind: 'audio', url: 'https://files.catbox.moe/v.webm', at: now() }));
+  await assertSucceeds(m('file', { from: 'alice', kind: 'file', url: 'https://files.catbox.moe/doc.pdf', at: now() }));
   await assertSucceeds(m('e', { from: 'alice', kind: 'gif', url: 'https://media2.giphy.com/media/x/200.gif', at: now() }));
   await assertFails(m('f', { from: 'bob', kind: 'text', text: 'spoof', at: now() }));
   await assertFails(m('g', { from: 'alice', kind: 'sticker', text: 'x', at: now() }));
