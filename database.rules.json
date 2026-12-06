@@ -93,10 +93,10 @@
         "$sid": {
           ".read": "auth != null && data.child('expiresAt').val() > now && ($uid === auth.uid || root.child('friends/'+$uid+'/'+auth.uid).exists())",
           ".write": "auth != null && (($uid === auth.uid && !data.exists()) || ($uid === auth.uid && !newData.exists()) || (data.exists() && !newData.exists() && data.child('expiresAt').val() < now))",
-          ".validate": "!newData.exists() || (newData.hasChildren(['expiresAt','createdAt']) && newData.child('expiresAt').val() > now && newData.child('expiresAt').val() <= now + 90000000 && ((newData.child('kind').val() === 'text' && newData.child('text').isString() && newData.child('text').val().length <= 700) || (newData.child('kind').val() === 'media' && newData.child('items').hasChildren() && newData.child('items').numChildren() <= 10)))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['expiresAt','createdAt']) && newData.child('expiresAt').val() > now && newData.child('expiresAt').val() <= now + 90000000 && ((newData.child('kind').val() === 'text' && newData.child('text').isString() && newData.child('text').val().length <= 700) || (newData.child('kind').val() === 'media' && newData.child('items').hasChildren())))",
           "items": {
             "$i": {
-              ".validate": "(newData.child('kind').val() === 'image' || newData.child('kind').val() === 'video') && newData.child('url').isString() && newData.child('url').val().matches(/^https:\\/\\/files\\.catbox\\.moe\\/[A-Za-z0-9._\\/-]+$/) && (!newData.hasChild('caption') || (newData.child('caption').isString() && newData.child('caption').val().length <= 500))"
+              ".validate": "$i.matches(/^(0|[1-9])$/) && (newData.child('kind').val() === 'image' || newData.child('kind').val() === 'video') && newData.child('url').isString() && newData.child('url').val().matches(/^https:\\/\\/files\\.catbox\\.moe\\/[A-Za-z0-9._\\/-]+$/) && (!newData.hasChild('caption') || (newData.child('caption').isString() && newData.child('caption').val().length <= 500))"
             }
           }
         }
