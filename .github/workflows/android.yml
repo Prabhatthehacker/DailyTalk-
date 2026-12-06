@@ -1,123 +1,69 @@
-name: Android Build (Capacitor)
-
+name: Android
 on:
-  push:
-    branches: [main, master]
   workflow_dispatch:
-
+  push:
 permissions:
   contents: read
-
+env:
+  FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY || vars.FIREBASE_API_KEY }}
+  FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID || vars.FIREBASE_APP_ID }}
+  FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID || vars.FIREBASE_PROJECT_ID }}
+  FIREBASE_DATABASE_URL: ${{ secrets.FIREBASE_DATABASE_URL || vars.FIREBASE_DATABASE_URL }}
+  GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY || vars.GIPHY_API_KEY }}
+  UPLOAD_URL: ${{ secrets.UPLOAD_URL || vars.UPLOAD_URL }}
+  MAX_UPLOAD_MB: ${{ secrets.MAX_UPLOAD_MB || vars.MAX_UPLOAD_MB }}
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
+      - name: Find Android project
+        id: find
+        run: |
+          if [ -f android/settings.gradle.kts ]; then dir=android
+          elif [ -f assets/android/settings.gradle.kts ]; then dir=assets/android
+          else
+            echo "No Android project found (looked in android/ and assets/android/)"; exit 1
+          fi
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "Using $dir"
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build web app
-        run: npm run build
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
 
-      - name: Add Android platform if missing
+      - name: Install Android SDK 34
         run: |
-          if [ ! -d android ]; then
-            npx cap add android
-          fi
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Sync web build into Android project
-        run: npx cap sync android
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Unit tests (non-blocking)
+        continue-on-error: true
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
 
       - name: Build debug APK
-        working-directory: android
+        shell: bash
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee ../build.log
+
+      - name: Summary
+        if: failure()
         run: |
-          chmod +x ./gradlew
-          ./gradlew assembleDebug --stacktrace
+          echo "### Android build errors" >> "$GITHUB_STEP_SUMMARY"
+          grep -E "^e: |error:|What went wrong" -A3 "${{ steps.find.outputs.dir }}/../build.log" | head -60 >> "$GITHUB_STEP_SUMMARY" || true
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: daily-talk-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-``````yaml name=.github/workflows/android.yml url=https://github.com/Prabhatthehacker/DailyTalk-/blob/main/.github/workflows/android.yml
-name: Android Build (Capacitor)
-
-on:
-  push:
-    branches: [main, master]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build web app
-        run: npm run build
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Add Android platform if missing
-        run: |
-          if [ ! -d android ]; then
-            npx cap add android
-          fi
-
-      - name: Sync web build into Android project
-        run: npx cap sync android
-
-      - name: Build debug APK
-        working-directory: android
-        run: |
-          chmod +x ./gradlew
-          ./gradlew assembleDebug --stacktrace
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: daily-talk-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: Dailytalk-debug-apk
+          path: ${{ steps.find.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
